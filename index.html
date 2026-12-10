@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>הוצאות ירח דבש</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="הוצאות">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#f7f4ef; --card:#ffffff; --ink:#1f2328; --muted:#7a7f87; --line:#ebe6de;
+    --accent:#0f766e; --accent-soft:#e3f2ef; --danger:#b42318;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#15171a; --card:#1e2125; --ink:#eef0f2; --muted:#9aa0a8; --line:#2b2f35; --accent:#2dd4bf; --accent-soft:#163a36; --danger:#f97066; }
+  }
+:root[data-theme=dark]{ --bg:#15171a; --card:#1e2125; --ink:#eef0f2; --muted:#9aa0a8; --line:#2b2f35; --accent:#2dd4bf; --accent-soft:#163a36; --danger:#f97066; }
+  :root[data-theme=light]{ --bg:#f7f4ef; --card:#ffffff; --ink:#1f2328; --muted:#7a7f87; --line:#ebe6de; --accent:#0f766e; --accent-soft:#e3f2ef; --danger:#b42318; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Rubik,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:560px;margin:0 auto;padding:20px 16px 110px}
+  header{padding:8px 4px 18px}
+  .eyebrow{font-size:13px;color:var(--muted);letter-spacing:.02em}
+  .total{font-size:44px;font-weight:700;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+  .sub{font-size:14px;color:var(--muted);margin-top:2px}
+  .cats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:22px}
+  .cat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;text-align:right;cursor:pointer;font:inherit;color:inherit;display:flex;align-items:center;gap:10px}
+  .cat:last-child:nth-child(odd){grid-column:1/-1}
+  .cat.active{border-color:var(--accent);background:var(--accent-soft)}
+  .cat .em{font-size:22px}
+  .cat .nm{font-size:13px;color:var(--muted)}
+  .cat .sm{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+  .cat .bar{height:4px;border-radius:2px;background:var(--line);margin-top:6px;overflow:hidden}
+  .cat .bar i{display:block;height:100%;background:var(--accent)}
+  .sec-title{display:flex;justify-content:space-between;align-items:baseline;margin:6px 4px 8px}
+  .sec-title h2{font-size:16px;margin:0}
+  .linkbtn{background:none;border:0;color:var(--accent);font:inherit;font-size:14px;cursor:pointer;padding:0}
+  .day{margin-bottom:14px}
+  .day-h{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);padding:0 4px 6px}
+  .list{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line);cursor:pointer}
+  .row:first-child{border-top:0}
+  .row .em{font-size:20px;width:28px;text-align:center}
+  .row .mid{flex:1;min-width:0}
+  .row .ds{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .orig{font-size:12px;color:var(--muted);direction:ltr;text-align:right}
+  .row .ils{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .empty{text-align:center;color:var(--muted);padding:40px 10px;font-size:15px}
+  .fab{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;border:0;border-radius:999px;padding:15px 30px;font-size:17px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);cursor:pointer;font-family:inherit}
+  @media (prefers-color-scheme: dark){ .fab{color:#0b1f1c} }
+  .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-end;justify-content:center;z-index:10}
+  .sheet-bg.open{display:flex}
+  .sheet{background:var(--card);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px 26px;max-height:92vh;overflow:auto}
+  .sheet h3{margin:0 0 14px;font-size:18px}
+  .amt-row{display:flex;gap:8px}
+  .amt{flex:1;font-size:30px;font-weight:600;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);direction:ltr;text-align:right;font-family:inherit;min-width:0}
+  select,input[type=text],input[type=date],input[type=number]{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);width:100%}
+  .cur{width:96px;flex:none}
+  .preview{font-size:13px;color:var(--muted);margin:6px 2px 14px;min-height:18px}
+  .lbl{font-size:13px;color:var(--muted);margin:12px 2px 6px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 12px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .chip.on{color:#0b1f1c} }
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .actions{display:flex;gap:8px;margin-top:20px}
+  .btn{flex:1;padding:14px;border-radius:12px;border:0;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#0b1f1c} }
+  .btn.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+  .btn.del{background:none;color:var(--danger);flex:none;padding:14px 10px}
+  .rates .r{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .rates .r span{width:110px;font-size:15px}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .status{font-size:12px;color:var(--muted);text-align:center;margin-top:10px}
+  .split{display:flex;gap:14px;margin-top:10px;font-size:14px;color:var(--muted)}
+  .split b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+  .seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+  .seg button{flex:1;border:0;background:none;padding:9px 8px;border-radius:9px;font:inherit;font-size:14px;color:var(--muted);cursor:pointer}
+  .seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .list-seg{margin:0 0 12px;background:var(--card)}
+  .list-seg button.on{background:var(--accent-soft)}
+  .wallet{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:22px}
+  .wallet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .wallet-h h2{font-size:16px;margin:0}
+  .wrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+  .wrow:first-of-type{border-top:0}
+  .wrow .cc{font-weight:600;width:44px}
+  .wrow .wm{flex:1;font-size:13px;color:var(--muted)}
+  .wrow .left{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;direction:ltr}
+  .wrow.active{background:var(--accent-soft);margin:0 -14px;padding-inline:14px}
+  .wbar{height:5px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:5px}
+  .wbar i{display:block;height:100%;background:var(--accent)}
+  .wempty{font-size:14px;color:var(--muted);padding:4px 0}
+  .tops{margin-top:8px;font-size:13px;color:var(--muted)}
+  .tops div{display:flex;justify-content:space-between;padding:4px 0;cursor:pointer}
+  .paytag{font-size:12px;margin-inline-start:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">הוצאות ירח דבש 🌴</div>
+    <div class="total" id="total">₪0</div>
+    <div class="sub" id="sub">עוד אין הוצאות</div>
+  </header>
+
+  <div class="cats" id="cats"></div>
+
+  <div class="sec-title">
+    <h2 id="listTitle">כל ההוצאות</h2>
+    <span style="display:flex;gap:14px"><button class="linkbtn" id="backupBtn">גיבוי והעברה</button><button class="linkbtn" id="ratesBtn">שערי מטבע</button></span>
+  </div>
+  <div class="seg list-seg" id="viewSeg"><button data-v="on" class="on">📍 לפי מתי שזה קרה</button><button data-v="date">💳 לפי תאריך החיוב</button></div>
+  <div id="list"></div>
+  <div class="status" id="status"></div>
+</div>
+
+<button class="fab" id="addBtn">+ הוצאה חדשה</button>
+
+<div class="sheet-bg" id="formBg">
+  <div class="sheet">
+    <h3 id="formTitle">הוצאה חדשה</h3>
+    <div class="amt-row">
+      <input class="amt" id="fAmount" type="number" inputmode="decimal" step="any" placeholder="0">
+      <select class="cur" id="fCur"></select>
+    </div>
+    <div class="preview" id="fPreview"></div>
+    <div class="lbl">קטגוריה</div>
+    <div class="chips" id="fCats"></div>
+    <div class="lbl">על מה?</div>
+    <input type="text" id="fDesc" placeholder="למשל: ארוחת ערב בחוף">
+    <div class="two">
+      <div><div class="lbl">💳 תאריך החיוב</div><input type="date" id="fDate"></div>
+      <div><div class="lbl">מדינה</div><select id="fCountry"></select></div>
+    </div>
+    <div class="two">
+      <div><div class="lbl" id="onLbl">📍 מתי זה קרה</div><input type="date" id="fOn"></div>
+      <div id="endBox" style="display:none"><div class="lbl">צ'ק-אאוט</div><input type="date" id="fOnEnd"></div>
+    </div>
+    <div class="note" id="onNote"></div>
+    <div class="actions">
+      <button class="btn del" id="fDelete" style="display:none">מחיקה</button>
+      <button class="btn ghost" id="fCancel">ביטול</button>
+      <button class="btn primary" id="fSave">שמירה</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="sheet-bg" id="backupBg">
+  <div class="sheet">
+    <h3>גיבוי והעברה</h3>
+    <div class="note" style="font-size:14px;margin-bottom:12px">כל ההוצאות ושערי המטבע נשמרים כטקסט אחד. אפשר להעתיק אותו או לשמור אותו כקובץ, ולייבא אותו בגרסה השנייה של האפליקציה. הוצאות שכבר קיימות לא יוכפלו.</div>
+    <div class="actions" style="margin-top:0">
+      <button class="btn ghost" id="bCopy">📋 העתקת הנתונים</button>
+      <button class="btn ghost" id="bDownload" style="display:none">📤 שמירה כקובץ</button>
+    </div>
+    <div class="lbl" style="margin-top:18px">ייבוא</div>
+    <textarea id="bText" rows="4" placeholder="הדביקו כאן את הנתונים שהעתקתם" style="width:100%;font:inherit;font-size:14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);direction:ltr"></textarea>
+    <div class="actions" style="margin-top:8px">
+      <label class="btn ghost" style="text-align:center">📥 ייבוא מקובץ<input type="file" id="bFile" accept=".json,application/json,text/plain" style="display:none"></label>
+      <button class="btn primary" id="bImport">ייבוא מהטקסט</button>
+    </div>
+    <div class="note" id="bMsg" style="font-size:14px;min-height:20px"></div>
+    <div class="actions"><button class="btn ghost" id="bClose">סגירה</button></div>
+  </div>
+</div>
+
+<div class="sheet-bg" id="ratesBg">
+  <div class="sheet rates">
+    <h3>שערי מטבע</h3>
+    <div id="ratesList"></div>
+    <div class="note">כמה שקלים שווה יחידה אחת של כל מטבע. השער נשמר עם כל הוצאה ברגע שמוסיפים אותה, אז שינוי כאן משפיע רק על הוצאות חדשות.</div>
+    <div class="actions">
+      <button class="btn ghost" id="rCancel">ביטול</button>
+      <button class="btn primary" id="rSave">שמירה</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CATS = [
+  {id:"flights", name:"טיסות", em:"✈️"},
+  {id:"hotels", name:"מלונות", em:"🏨"},
+  {id:"attractions", name:"אטרקציות", em:"🎟️"},
+  {id:"food", name:"אוכל ושתייה", em:"🍜"},
+  {id:"transport", name:"תחבורה", em:"🚕"},
+  {id:"other", name:"קניות ואחר", em:"🛍️"},
+  {id:"cash", name:"משיכת מזומן", em:"💵"}
+];
+const CURS = [
+  {code:"PHP", label:"₱ PHP"},
+  {code:"ILS", label:"₪ ILS"},
+  {code:"USD", label:"$ USD"},
+  {code:"JPY", label:"¥ JPY"},
+  {code:"THB", label:"฿ THB"}
+];
+const COUNTRIES = ["פיליפינים","יפן","תאילנד","ישראל / אחר"];
+const DEFAULT_RATES = {PHP:0.049, ILS:1, USD:3.33, JPY:0.021, THB:null};
+
+let expenses = [];
+let rates = {...DEFAULT_RATES};
+let filter = null;
+let editingId = null;
+let selCat = "food";
+let db = null;
+
+const $ = id => document.getElementById(id);
+const fmt = n => "₪" + Math.round(n).toLocaleString("he-IL");
+const fmtOrig = (a,c) => Number(a).toLocaleString("en-US",{maximumFractionDigits:2}) + " " + c;
+const catOf = id => CATS.find(c=>c.id===id) || CATS[CATS.length-1];
+let view = "on";
+const onOf = e => e.on || e.date;
+const dShort = d => { const x=new Date(d+"T12:00:00"); return isNaN(x)?d:x.toLocaleDateString("he-IL",{day:"numeric",month:"short"}); };
+const nights = (a,b) => Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/864e5);
+function addDays(d,n){ const x=new Date(d+"T12:00:00"); x.setDate(x.getDate()+n); return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0"); }
+function whenText(e){
+  const on=onOf(e);
+  if(e.onEnd && e.onEnd>on){ const n=nights(on,e.onEnd); return `שהייה ${dShort(on)}–${dShort(e.onEnd)} · ${n} ${n===1?"לילה":"לילות"}`; }
+  return `בפועל: ${dShort(on)}`;
+}
+const today = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+
+function render(){
+  saveLocal();
+  const total = expenses.reduce((s,e)=>s+(e.ils||0),0);
+  $("total").textContent = fmt(total);
+  const daySet = new Set();
+  expenses.forEach(e=>{ const a=onOf(e); daySet.add(a); if(e.onEnd && e.onEnd>a){ for(let d=addDays(a,1); d<e.onEnd; d=addDays(d,1)) daySet.add(d); } });
+  const days = daySet.size;
+  $("sub").textContent = expenses.length ? `${expenses.length} הוצאות · ${days} ימים · ממוצע ${fmt(total/Math.max(days,1))} ליום` : "עוד אין הוצאות. מוסיפים עם הכפתור למטה";
+
+
+  const cats = $("cats"); cats.innerHTML = "";
+  CATS.forEach(c=>{
+    const sum = expenses.filter(e=>e.cat===c.id).reduce((s,e)=>s+(e.ils||0),0);
+    const b = document.createElement("button");
+    b.className = "cat" + (filter===c.id?" active":"");
+    b.innerHTML = `<span class="em"></span><span style="flex:1"><div class="nm"></div><div class="sm"></div><div class="bar"><i></i></div></span>`;
+    b.querySelector(".em").textContent = c.em;
+    b.querySelector(".nm").textContent = c.name;
+    b.querySelector(".sm").textContent = fmt(sum);
+    b.querySelector(".bar i").style.width = (total? (sum/total*100):0) + "%";
+    b.onclick = ()=>{ filter = filter===c.id?null:c.id; render(); };
+    cats.appendChild(b);
+  });
+
+  $("listTitle").textContent = filter ? catOf(filter).em + " " + catOf(filter).name : "כל ההוצאות";
+  const shown = expenses.filter(e=>!filter||e.cat===filter)
+    .sort((a,b)=> (view==="on"?onOf(b):b.date||"").localeCompare(view==="on"?onOf(a):a.date||"") || (b.created||0)-(a.created||0));
+  document.querySelectorAll("#viewSeg button").forEach(b=>b.classList.toggle("on", b.dataset.v===view));
+  const list = $("list"); list.innerHTML = "";
+  if(!shown.length){
+    const d=document.createElement("div"); d.className="empty";
+    d.textContent = expenses.length ? "אין הוצאות בקטגוריה הזו" : "✨ כאן יופיעו ההוצאות";
+    list.appendChild(d); return;
+  }
+  const groups = {};
+  shown.forEach(e=>{ const k = view==="on" ? onOf(e) : e.date; (groups[k]=groups[k]||[]).push(e); });
+  Object.keys(groups).forEach(date=>{
+    const g = groups[date];
+    const day = document.createElement("div"); day.className="day";
+    const h = document.createElement("div"); h.className="day-h";
+    const l = document.createElement("span");
+    const dt = new Date(date+"T12:00:00");
+    l.textContent = isNaN(dt) ? date : dt.toLocaleDateString("he-IL",{weekday:"long", day:"numeric", month:"long"});
+    const r = document.createElement("span"); r.textContent = fmt(g.reduce((s,e)=>s+(e.ils||0),0));
+    h.append(l,r); day.appendChild(h);
+    const box = document.createElement("div"); box.className="list";
+    g.forEach(e=>{
+      const row = document.createElement("div"); row.className="row";
+      row.innerHTML = `<span class="em"></span><div class="mid"><div class="ds"></div><div class="orig"></div></div><div class="ils"></div>`;
+      row.querySelector(".em").textContent = catOf(e.cat).em;
+      row.querySelector(".ds").textContent = (e.desc || catOf(e.cat).name);
+      const parts = [];
+      if(e.cur!=="ILS") parts.push(fmtOrig(e.amount,e.cur));
+      if(view==="on"){ if(e.onEnd && e.onEnd>onOf(e)) parts.push(whenText(e)); if(e.date!==onOf(e)) parts.push("חויב "+dShort(e.date)); }
+      else { if(onOf(e)!==e.date || (e.onEnd && e.onEnd>onOf(e))) parts.push(whenText(e)); }
+      if(!parts.length && e.country) parts.push(e.country);
+      row.querySelector(".orig").textContent = parts.join(" · ");
+      row.querySelector(".ils").textContent = fmt(e.ils||0);
+      row.onclick = ()=>openForm(e);
+      box.appendChild(row);
+    });
+    day.appendChild(box); list.appendChild(day);
+  });
+}
+
+// ---- form ----
+CURS.forEach(c=>{ const o=document.createElement("option"); o.value=c.code; o.textContent=c.label; $("fCur").appendChild(o); });
+COUNTRIES.forEach(c=>{ const o=document.createElement("option"); o.value=c; o.textContent=c; $("fCountry").appendChild(o); });
+function drawChips(){
+  const box=$("fCats"); box.innerHTML="";
+  CATS.forEach(c=>{
+    const b=document.createElement("button"); b.className="chip"+(selCat===c.id?" on":"");
+    b.textContent = c.em+" "+c.name; b.onclick=()=>{selCat=c.id; drawChips(); drawWhen();};
+    box.appendChild(b);
+  });
+}
+function drawWhen(){
+  const hotel = selCat==="hotels";
+  $("onLbl").textContent = hotel ? "📍 צ'ק-אין" : "📍 מתי זה קרה";
+  $("endBox").style.display = hotel ? "block" : "none";
+  const a=$("fOn").value, b=$("fOnEnd").value;
+  $("onNote").textContent = hotel ? (a&&b&&b>a ? `${nights(a,b)} לילות` : "אפשר להשאיר צ'ק-אאוט ריק אם זה יום אחד") : "";
+}
+let lastDate = "";
+$("fDate").addEventListener("focus",()=>{ lastDate=$("fDate").value; });
+$("fDate").addEventListener("change",()=>{ if(!$("fOn").value || $("fOn").value===lastDate) $("fOn").value=$("fDate").value; lastDate=$("fDate").value; drawWhen(); });
+$("fOn").addEventListener("change",()=>{ if($("fOnEnd").value && $("fOnEnd").value<=$("fOn").value) $("fOnEnd").value=""; drawWhen(); });
+$("fOnEnd").addEventListener("change",drawWhen);
+document.querySelectorAll("#viewSeg button").forEach(b=>b.onclick=()=>{ view=b.dataset.v; localStorageSet("view",view); render(); });
+function updatePreview(){
+  const a=parseFloat($("fAmount").value), c=$("fCur").value, r=rates[c];
+  if(c==="ILS"||!a){ $("fPreview").textContent=""; return; }
+  $("fPreview").textContent = r ? `≈ ${fmt(a*r)}` : `אין שער ל-${c}. אפשר לעדכן ב"שערי מטבע"`;
+}
+$("fAmount").oninput=updatePreview; $("fCur").onchange=updatePreview;
+
+function openForm(e){
+  editingId = e?e.id:null;
+  $("formTitle").textContent = e?"עריכת הוצאה":"הוצאה חדשה";
+  $("fAmount").value = e?e.amount:"";
+  $("fCur").value = e?e.cur:(localStorageGet("lastCur")||"PHP");
+  $("fDesc").value = e?(e.desc||""):"";
+  $("fDate").value = e?e.date:today();
+  $("fOn").value = e?onOf(e):today();
+  $("fOnEnd").value = e&&e.onEnd?e.onEnd:"";
+  $("fCountry").value = e?(e.country||COUNTRIES[0]):(localStorageGet("lastCountry")||COUNTRIES[0]);
+  selCat = e?e.cat:"food";
+  $("fDelete").style.display = e?"block":"none";
+  drawChips(); drawWhen(); updatePreview();
+  $("formBg").classList.add("open");
+  if(!e) setTimeout(()=>$("fAmount").focus(),50);
+}
+function closeForm(){ $("formBg").classList.remove("open"); }
+$("addBtn").onclick=()=>openForm(null);
+$("fCancel").onclick=closeForm;
+$("formBg").onclick=(ev)=>{ if(ev.target===$("formBg")) closeForm(); };
+
+function localStorageGet(k){ try{return localStorage.getItem(k);}catch(e){return null;} }
+function localStorageSet(k,v){ try{localStorage.setItem(k,v);}catch(e){} }
+
+$("fSave").onclick=async ()=>{
+  const amount=parseFloat($("fAmount").value);
+  if(!amount||amount<=0){ $("fAmount").focus(); return; }
+  const cur=$("fCur").value;
+  const old = editingId ? expenses.find(x=>x.id===editingId) : null;
+  let rate = (old && old.cur===cur && old.rate) ? old.rate : rates[cur];
+  if(!rate){ alertRate(cur); return; }
+  const item = {
+    id: editingId || ("e"+Date.now()+Math.random().toString(36).slice(2,6)),
+    amount, cur, rate, ils: amount*rate,
+    cat: selCat, desc: $("fDesc").value.trim(),
+    date: $("fDate").value || today(), country: $("fCountry").value,
+    on: $("fOn").value || $("fDate").value || today(),
+    onEnd: (selCat==="hotels" && $("fOnEnd").value && $("fOnEnd").value > ($("fOn").value||"")) ? $("fOnEnd").value : null,
+    created: old ? (old.created||Date.now()) : Date.now()
+  };
+  localStorageSet("lastCur",cur); localStorageSet("lastCountry",item.country);
+  closeForm();
+  if(db){
+    try{ await db.collection("expenses").doc(item.id).set(item); setStatus(""); }
+    catch(err){ setStatus("השמירה נכשלה. נסו שוב"); }
+  } else {
+    const i=expenses.findIndex(x=>x.id===item.id); if(i>=0) expenses[i]=item; else expenses.push(item);
+    render();
+  }
+};
+function alertRate(cur){ $("fPreview").textContent = `צריך שער ל-${cur} לפני שמירה. פתחו את "שערי מטבע"`; }
+
+$("fDelete").onclick=async ()=>{
+  if(!editingId) return;
+  const id=editingId; closeForm();
+  if(db){ try{ await db.collection("expenses").doc(id).delete(); }catch(err){ setStatus("המחיקה נכשלה"); } }
+  else { expenses=expenses.filter(x=>x.id!==id); render(); }
+};
+
+
+function openRates(){
+  const box=$("ratesList"); box.innerHTML="";
+  CURS.filter(c=>c.code!=="ILS").forEach(c=>{
+    const r=document.createElement("div"); r.className="r";
+    const s=document.createElement("span"); s.textContent="1 "+c.code+" = ₪";
+    const i=document.createElement("input"); i.type="number"; i.step="any"; i.inputMode="decimal";
+    i.dataset.code=c.code; i.value = rates[c.code] ?? ""; i.placeholder="לא הוגדר";
+    r.append(s,i); box.appendChild(r);
+  });
+  $("ratesBg").classList.add("open");
+}
+// ---- rates ----
+$("ratesBtn").onclick=openRates;
+$("rCancel").onclick=()=>$("ratesBg").classList.remove("open");
+$("ratesBg").onclick=(ev)=>{ if(ev.target===$("ratesBg")) $("ratesBg").classList.remove("open"); };
+$("rSave").onclick=async ()=>{
+  const next={...rates};
+  document.querySelectorAll("#ratesList input").forEach(i=>{ const v=parseFloat(i.value); next[i.dataset.code]= v>0? v : null; });
+  next.ILS=1; rates=next;
+  $("ratesBg").classList.remove("open");
+  render();
+};
+
+// ---- backup ----
+const IS_OFFLINE_APP = true;
+function exportText(){ return JSON.stringify({app:"honeymoon-expenses", v:1, exported:new Date().toISOString(), expenses, rates}); }
+$("backupBtn").onclick=()=>{ $("bMsg").textContent=""; $("bText").value=""; $("bDownload").style.display = IS_OFFLINE_APP ? "block":"none"; $("backupBg").classList.add("open"); };
+$("bClose").onclick=()=>$("backupBg").classList.remove("open");
+$("backupBg").onclick=(ev)=>{ if(ev.target===$("backupBg")) $("backupBg").classList.remove("open"); };
+$("bCopy").onclick=async ()=>{
+  const t=exportText();
+  try{ await navigator.clipboard.writeText(t); $("bMsg").textContent=`הועתקו ${expenses.length} הוצאות ✓`; }
+  catch(e){ $("bText").value=t; $("bText").select(); $("bMsg").textContent="ההעתקה האוטומטית לא עבדה. הטקסט מסומן בתיבה, העתיקו אותו ידנית."; }
+};
+$("bDownload").onclick=()=>{
+  const blob=new Blob([exportText()],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="honeymoon-expenses-"+today()+".json";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  $("bMsg").textContent="הקובץ נשמר ✓";
+};
+async function importText(t){
+  let data; try{ data=JSON.parse(t); }catch(e){ $("bMsg").textContent="הטקסט לא נראה כמו גיבוי של האפליקציה"; return; }
+  const list = Array.isArray(data) ? data : (data && data.expenses);
+  if(!Array.isArray(list)){ $("bMsg").textContent="לא נמצאו הוצאות בגיבוי"; return; }
+  const clean = list.filter(e=>e && typeof e.id==="string" && typeof e.amount==="number" && typeof e.ils==="number");
+  const isNew = clean.filter(e=>!expenses.some(x=>x.id===e.id)).length;
+  if(data.rates && typeof data.rates==="object"){ for(const k of Object.keys(DEFAULT_RATES)){ if(rates[k]==null && typeof data.rates[k]==="number") rates[k]=data.rates[k]; } }
+  if(db){
+    try{ for(const e of clean){ await db.collection("expenses").doc(e.id).set(e); } }
+    catch(err){ $("bMsg").textContent="חלק מהייבוא נכשל. נסו שוב"; return; }
+  } else {
+    clean.forEach(e=>{ const i=expenses.findIndex(x=>x.id===e.id); if(i>=0) expenses[i]=e; else expenses.push(e); });
+    render();
+  }
+  $("bMsg").textContent = `יובאו ${clean.length} הוצאות (${isNew} חדשות) ✓`;
+}
+$("bImport").onclick=()=>importText($("bText").value.trim());
+$("bFile").onchange=async (ev)=>{ const f=ev.target.files[0]; if(!f) return; importText(await f.text()); ev.target.value=""; };
+
+function setStatus(t){ $("status").textContent=t; }
+
+const STORE="honeymoon-expenses-v1";
+let loaded=false;
+function saveLocal(){
+  if(!loaded) return;
+  try{ localStorage.setItem(STORE, JSON.stringify({expenses, rates})); }
+  catch(e){ setStatus("השמירה בטלפון נכשלה. כדאי לעשות גיבוי"); }
+}
+(function loadLocal(){
+  try{
+    const d=JSON.parse(localStorage.getItem(STORE)||"null");
+    if(d){ if(Array.isArray(d.expenses)) expenses=d.expenses; if(d.rates) rates={...DEFAULT_RATES,...d.rates}; }
+  }catch(e){
+    try{ localStorage.setItem(STORE+"-broken-"+Date.now(), localStorage.getItem(STORE)); }catch(_){}
+    setStatus("לא הצלחתי לקרוא את הנתונים השמורים");
+  }
+  loaded=true;
+})();
+try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+if("serviceWorker" in navigator){ window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{})); }
+view = localStorageGet("view")==="date" ? "date" : "on";
+render();
+</script>
+</body>
+</html>
