@@ -115,7 +115,7 @@
 
   <div class="sec-title">
     <h2 id="listTitle">כל ההוצאות</h2>
-    <span style="display:flex;gap:14px"><button class="linkbtn" id="backupBtn">גיבוי והעברה</button><button class="linkbtn" id="ratesBtn">שערי מטבע</button></span>
+    <span style="display:flex;gap:14px"><button class="linkbtn" id="backupBtn">סנכרון וגיבוי</button><button class="linkbtn" id="ratesBtn">שערי מטבע</button></span>
   </div>
   <div class="seg list-seg" id="viewSeg"><button data-v="on" class="on">📍 לפי מתי שזה קרה</button><button data-v="date">💳 לפי תאריך החיוב</button></div>
   <div id="list"></div>
@@ -156,7 +156,7 @@
 
 <div class="sheet-bg" id="backupBg">
   <div class="sheet">
-    <h3>גיבוי והעברה</h3>
+    <h3>סנכרון וגיבוי</h3>
     <div class="note" style="font-size:14px;margin-bottom:12px">כל ההוצאות ושערי המטבע נשמרים כטקסט אחד. אפשר להעתיק אותו או לשמור אותו כקובץ, ולייבא אותו בגרסה השנייה של האפליקציה. הוצאות שכבר קיימות לא יוכפלו.</div>
     <div class="actions" style="margin-top:0">
       <button class="btn ghost" id="bCopy">📋 העתקת הנתונים</button>
@@ -169,6 +169,11 @@
       <button class="btn primary" id="bImport">ייבוא מהטקסט</button>
     </div>
     <div class="note" id="bMsg" style="font-size:14px;min-height:20px"></div>
+    <div class="lbl" style="margin-top:18px">☁️ חיבור ל-Google Sheets</div>
+    <input type="text" id="sUrl" placeholder="כתובת ה-Web App (https://script.google.com/...)" style="direction:ltr;margin-bottom:8px">
+    <input type="text" id="sToken" placeholder="הסיסמה (TOKEN) שהגדרתם בסקריפט" style="direction:ltr">
+    <div class="actions" style="margin-top:8px"><button class="btn primary" id="sSave">שמירה וסנכרון</button></div>
+    <div class="note" id="sMsg" style="font-size:14px;min-height:20px"></div>
     <div class="actions"><button class="btn ghost" id="bClose">סגירה</button></div>
   </div>
 </div>
@@ -362,25 +367,26 @@ $("fSave").onclick=async ()=>{
     date: $("fDate").value || today(), country: $("fCountry").value,
     on: $("fOn").value || $("fDate").value || today(),
     onEnd: (selCat==="hotels" && $("fOnEnd").value && $("fOnEnd").value > ($("fOn").value||"")) ? $("fOnEnd").value : null,
-    created: old ? (old.created||Date.now()) : Date.now()
+    created: old ? (old.created||Date.now()) : Date.now(),
+    updated: Date.now()
   };
   localStorageSet("lastCur",cur); localStorageSet("lastCountry",item.country);
   closeForm();
   if(db){
     try{ await db.collection("expenses").doc(item.id).set(item); setStatus(""); }
     catch(err){ setStatus("השמירה נכשלה. נסו שוב"); }
-  } else {
-    const i=expenses.findIndex(x=>x.id===item.id); if(i>=0) expenses[i]=item; else expenses.push(item);
-    render();
-  }
+  } else { upsertLocal(item); }
 };
 function alertRate(cur){ $("fPreview").textContent = `צריך שער ל-${cur} לפני שמירה. פתחו את "שערי מטבע"`; }
 
+let delArmed=false;
 $("fDelete").onclick=async ()=>{
   if(!editingId) return;
+  if(!delArmed){ delArmed=true; $("fDelete").textContent="בטוח? למחוק"; setTimeout(()=>{ delArmed=false; $("fDelete").textContent="מחיקה"; },4000); return; }
+  delArmed=false; $("fDelete").textContent="מחיקה";
   const id=editingId; closeForm();
   if(db){ try{ await db.collection("expenses").doc(id).delete(); }catch(err){ setStatus("המחיקה נכשלה"); } }
-  else { expenses=expenses.filter(x=>x.id!==id); render(); }
+  else { removeLocal(id); }
 };
 
 
@@ -402,7 +408,7 @@ $("ratesBg").onclick=(ev)=>{ if(ev.target===$("ratesBg")) $("ratesBg").classList
 $("rSave").onclick=async ()=>{
   const next={...rates};
   document.querySelectorAll("#ratesList input").forEach(i=>{ const v=parseFloat(i.value); next[i.dataset.code]= v>0? v : null; });
-  next.ILS=1; rates=next;
+  next.ILS=1; rates=next; ratesDirty=true; localStorageSet("ratesDirty","1"); setTimeout(trySync,0);
   $("ratesBg").classList.remove("open");
   render();
 };
@@ -410,7 +416,7 @@ $("rSave").onclick=async ()=>{
 // ---- backup ----
 const IS_OFFLINE_APP = true;
 function exportText(){ return JSON.stringify({app:"honeymoon-expenses", v:1, exported:new Date().toISOString(), expenses, rates}); }
-$("backupBtn").onclick=()=>{ $("bMsg").textContent=""; $("bText").value=""; $("bDownload").style.display = IS_OFFLINE_APP ? "block":"none"; $("backupBg").classList.add("open"); };
+$("backupBtn").onclick=()=>{ $("sUrl").value=cfg.url||""; $("sToken").value=cfg.token||""; $("sMsg").textContent=syncText(); $("bMsg").textContent=""; $("bText").value=""; $("bDownload").style.display = IS_OFFLINE_APP ? "block":"none"; $("backupBg").classList.add("open"); };
 $("bClose").onclick=()=>$("backupBg").classList.remove("open");
 $("backupBg").onclick=(ev)=>{ if(ev.target===$("backupBg")) $("backupBg").classList.remove("open"); };
 $("bCopy").onclick=async ()=>{
@@ -434,10 +440,7 @@ async function importText(t){
   if(db){
     try{ for(const e of clean){ await db.collection("expenses").doc(e.id).set(e); } }
     catch(err){ $("bMsg").textContent="חלק מהייבוא נכשל. נסו שוב"; return; }
-  } else {
-    clean.forEach(e=>{ const i=expenses.findIndex(x=>x.id===e.id); if(i>=0) expenses[i]=e; else expenses.push(e); });
-    render();
-  }
+  } else { clean.forEach(e=>upsertLocal({...e, updated: e.updated||Date.now()}, true)); render(); trySync(); }
   $("bMsg").textContent = `יובאו ${clean.length} הוצאות (${isNew} חדשות) ✓`;
 }
 $("bImport").onclick=()=>importText($("bText").value.trim());
@@ -445,17 +448,86 @@ $("bFile").onchange=async (ev)=>{ const f=ev.target.files[0]; if(!f) return; imp
 
 function setStatus(t){ $("status").textContent=t; }
 
+// ---- Google Sheets sync ----
+let outbox = [];          // [{op:"upsert",item} | {op:"delete",id}]
+let cfg = {};
+let ratesDirty = localStorageGet("ratesDirty")==="1";
+let syncing = false, lastSync = 0, lastErr = "";
+function queue(op){
+  const id = op.op==="upsert" ? op.item.id : op.id;
+  outbox = outbox.filter(o => (o.op==="upsert"?o.item.id:o.id)!==id);
+  outbox.push(op);
+}
+function upsertLocal(item, noRender){
+  const i=expenses.findIndex(x=>x.id===item.id); if(i>=0) expenses[i]=item; else expenses.push(item);
+  queue({op:"upsert", item});
+  if(!noRender){ render(); trySync(); }
+}
+function removeLocal(id){
+  expenses=expenses.filter(x=>x.id!==id);
+  queue({op:"delete", id});
+  render(); trySync();
+}
+function ago(t){ const m=Math.round((Date.now()-t)/60000); return m<1?"עכשיו":m<60?`לפני ${m} דק׳`:m<1440?`לפני ${Math.round(m/60)} שע׳`:`לפני ${Math.round(m/1440)} ימים`; }
+function syncText(){
+  if(!cfg.url) return "📱 שמור רק בטלפון. מחברים גיליון ב\"סנכרון וגיבוי\"";
+  if(syncing) return "🔄 מסנכרן…";
+  if(outbox.length || ratesDirty) return `⏳ ${outbox.length||""} שינויים ממתינים לסנכרון${!navigator.onLine?" · אין אינטרנט":lastErr?" · "+lastErr:""}`;
+  return lastSync ? `☁️ מסונכרן לגיליון · ${ago(lastSync)}` : "☁️ מחובר לגיליון";
+}
+function showSync(){ setStatus(syncText()); const m=$("sMsg"); if(m && $("backupBg").classList.contains("open")) m.textContent=syncText(); }
+async function trySync(){
+  if(!cfg.url || !cfg.token || syncing || !navigator.onLine){ showSync(); return; }
+  syncing=true; showSync();
+  const sent = outbox.slice();
+  const sendRates = ratesDirty;
+  try{
+    const res = await fetch(cfg.url, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body: JSON.stringify({token:cfg.token, ops:sent, rates: sendRates? rates : null})});
+    const data = await res.json();
+    if(!data.ok) throw new Error(data.error||"שגיאה");
+    // drop ops that were sent (unless changed again meanwhile)
+    outbox = outbox.filter(o => !sent.includes(o));
+    if(sendRates && JSON.stringify(rates)===JSON.stringify(data.rates||rates)){ ratesDirty=false; localStorageSet("ratesDirty",""); }
+    if(!ratesDirty && data.rates) rates = {...DEFAULT_RATES, ...data.rates, ILS:1};
+    // server list + local changes not yet sent
+    const map = new Map((data.expenses||[]).map(e=>[e.id,e]));
+    outbox.forEach(o=>{ if(o.op==="upsert") map.set(o.item.id,o.item); else map.delete(o.id); });
+    expenses = [...map.values()];
+    lastSync = Date.now(); lastErr="";
+    try{ localStorage.setItem("lastSync", String(lastSync)); }catch(e){}
+  }catch(err){
+    lastErr = String(err && err.message || err).includes("token") ? "סיסמה שגויה" : "הסנכרון נכשל, ננסה שוב";
+  }
+  syncing=false; render(); showSync();
+}
+window.addEventListener("online", trySync);
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible") trySync(); });
+setInterval(()=>{ if(outbox.length||ratesDirty) trySync(); else showSync(); }, 60000);
+setInterval(trySync, 5*60000);
+$("sSave").onclick=()=>{
+  const url=$("sUrl").value.trim(), token=$("sToken").value.trim();
+  if(url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)){ $("sMsg").textContent="הכתובת צריכה להתחיל ב-https://script.google.com/"; return; }
+  cfg = url ? {url, token} : {};
+  try{ localStorage.setItem("syncCfg", JSON.stringify(cfg)); }catch(e){}
+  // first connection: everything local goes up (server keeps what it has too)
+  if(url){ expenses.forEach(e=>queue({op:"upsert", item:e})); ratesDirty = ratesDirty || !localStorageGet("everSynced"); localStorageSet("everSynced","1"); }
+  saveLocal(); trySync();
+};
+
 const STORE="honeymoon-expenses-v1";
 let loaded=false;
 function saveLocal(){
   if(!loaded) return;
-  try{ localStorage.setItem(STORE, JSON.stringify({expenses, rates})); }
+  try{ localStorage.setItem(STORE, JSON.stringify({expenses, rates, outbox})); }
   catch(e){ setStatus("השמירה בטלפון נכשלה. כדאי לעשות גיבוי"); }
 }
 (function loadLocal(){
   try{
     const d=JSON.parse(localStorage.getItem(STORE)||"null");
-    if(d){ if(Array.isArray(d.expenses)) expenses=d.expenses; if(d.rates) rates={...DEFAULT_RATES,...d.rates}; }
+    if(d){ if(Array.isArray(d.expenses)) expenses=d.expenses; if(d.rates) rates={...DEFAULT_RATES,...d.rates}; if(Array.isArray(d.outbox)) outbox=d.outbox; }
+    cfg = JSON.parse(localStorage.getItem("syncCfg")||"{}") || {};
+    lastSync = +(localStorage.getItem("lastSync")||0);
   }catch(e){
     try{ localStorage.setItem(STORE+"-broken-"+Date.now(), localStorage.getItem(STORE)); }catch(_){}
     setStatus("לא הצלחתי לקרוא את הנתונים השמורים");
@@ -465,7 +537,7 @@ function saveLocal(){
 try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
 if("serviceWorker" in navigator){ window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{})); }
 view = localStorageGet("view")==="date" ? "date" : "on";
-render();
+render(); showSync(); trySync();
 </script>
 </body>
 </html>
